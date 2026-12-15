@@ -21,17 +21,18 @@ self.addEventListener("activate", (event) => {
 
 function cacheSuccessfulSameOriginResponse(request, response) {
   if (!response || !response.ok || request.method !== "GET") return;
-  caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+  const copy = response.clone();
+  caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
 }
 
-function networkFirst(request) {
+function networkFirst(request, ignoreSearch = true) {
   return fetch(request)
     .then((networkResponse) => {
       cacheSuccessfulSameOriginResponse(request, networkResponse);
       return networkResponse;
     })
     .catch(() =>
-      caches.match(request, { ignoreSearch: true }).then(
+      caches.match(request, { ignoreSearch }).then(
         (cachedResponse) => cachedResponse || Response.error(),
       ),
     );
@@ -48,6 +49,11 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.endsWith("/players.json")) {
     event.respondWith(networkFirst(event.request));
+    return;
+  }
+
+  if (url.pathname === "/api/fpl-team") {
+    event.respondWith(networkFirst(event.request, false));
     return;
   }
 

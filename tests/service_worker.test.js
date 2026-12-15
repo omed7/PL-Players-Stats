@@ -5,7 +5,7 @@ const serviceWorker = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8
 
 describe("service-worker upgrade safety", () => {
   test("uses a shared network-first path that updates the cache before serving app-shell resources", () => {
-    expect(serviceWorker).toContain("function networkFirst(request)");
+    expect(serviceWorker).toContain("function networkFirst(request, ignoreSearch = true)");
     expect(serviceWorker).toContain("return fetch(request)");
     expect(serviceWorker).toContain("cacheSuccessfulSameOriginResponse(request, networkResponse)");
     expect(serviceWorker).toContain("event.respondWith(networkFirst(event.request));");
@@ -16,8 +16,13 @@ describe("service-worker upgrade safety", () => {
 
   test("retains a cached fallback only after a same-origin network request fails", () => {
     expect(serviceWorker).toContain(".catch(() =>");
-    expect(serviceWorker).toContain("caches.match(request, { ignoreSearch: true })");
+    expect(serviceWorker).toContain("caches.match(request, { ignoreSearch })");
     expect(serviceWorker).toContain("cachedResponse || Response.error()");
+  });
+
+  test("keeps Team API fallback keyed by exact Team ID query", () => {
+    expect(serviceWorker).toContain('if (url.pathname === "/api/fpl-team")');
+    expect(serviceWorker).toContain("networkFirst(event.request, false)");
   });
 
   test("keeps players.json on the same network-first resilience path", () => {

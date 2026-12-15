@@ -26,6 +26,8 @@ const state = {
   priceMax: 15.0,
   fdrSortMode: "avg", // 'avg' | 'alpha'
   accountSession: null,
+  accountUserId: null,
+  accountSessionToken: 0,
   teamProfile: null,
   teamPicks: [],
   squadElementIds: new Set(),
@@ -96,11 +98,13 @@ function activateDialog(containerId, initialFocusSelector) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  activeDialog = {
-    container,
-    invoker:
-      document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  };
+  if (!activeDialog || activeDialog.container !== container) {
+    activeDialog = {
+      container,
+      invoker:
+        document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    };
+  }
   container.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
   const initialFocus = container.querySelector(initialFocusSelector);
@@ -248,8 +252,59 @@ function refreshAccountDependentUI() {
   if (state.players.length) applyFiltersAndSort();
 }
 
+const ACCOUNT_CACHE_KEY = "fpl_account_cache_v1";
+
+function readAccountCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ACCOUNT_CACHE_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAccountCache(userId) {
+  if (!userId) return;
+  const cache = readAccountCache();
+  cache[userId] = {
+    watchlist: [...state.watchlist],
+    teamProfile: state.teamProfile,
+    fdrSortMode: state.fdrSortMode,
+  };
+  localStorage.setItem(ACCOUNT_CACHE_KEY, JSON.stringify(cache));
+}
+
+function loadAccountCache(userId) {
+  const entry = readAccountCache()[userId];
+  if (!entry || typeof entry !== "object") return;
+  state.watchlist = new Set(persistenceUtils()?.normalizeElementIds(entry.watchlist) || []);
+  state.teamProfile = teamProfileUtils()?.normalizeProfile(entry.teamProfile) || null;
+  state.fdrSortMode = entry.fdrSortMode === "alpha" ? "alpha" : "avg";
+}
+
+function clearLocalAccountValues() {
+  state.watchlist = new Set();
+  state.teamProfile = null;
+  state.fdrSortMode = "avg";
+  state.teamPicks = [];
+  state.squadElementIds = new Set();
+  state.mySquadOnly = false;
+  localStorage.removeItem(WL_KEY);
+  const utils = teamProfileUtils();
+  if (utils) localStorage.removeItem(utils.TEAM_PROFILE_KEY);
+}
+
 async function applyAccountSession(session) {
+  const nextUserId = session?.user?.id || null;
+  const previousUserId = state.accountUserId || null;
+  if (previousUserId && previousUserId !== nextUserId) {
+    saveAccountCache(previousUserId);
+    clearLocalAccountValues();
+  }
+  state.accountUserId = nextUserId;
   state.accountSession = session || null;
+  if (nextUserId) loadAccountCache(nextUserId);
+  const sessionToken = ++state.accountSessionToken;
   renderAccountControls();
   syncTeamProfileUI();
   if (!state.accountSession || !accountSync) return;
@@ -262,6 +317,7 @@ async function applyAccountSession(session) {
       localTeamId: state.teamProfile?.teamId || null,
       localFdrSortMode: state.teamProfile?.fdrSortMode || state.fdrSortMode,
     });
+    if (sessionToken !== state.accountSessionToken) return;
     state.watchlist = new Set(synced.watchlistElementIds);
     state.fdrSortMode = synced.effectiveFdrSortMode;
     saveWatchlist({ sync: false });
@@ -272,6 +328,7 @@ async function applyAccountSession(session) {
     refreshAccountDependentUI();
     setAccountStatus("Signed in", "signed-in");
   } catch (_) {
+    if (sessionToken !== state.accountSessionToken) return;
     setAccountStatus("Signed in — account sync unavailable", "error");
   }
 }
@@ -667,6 +724,7 @@ function toggleWatch(elementId) {
       `${watched ? "Remove" : "Add"} ${playerName} ${watched ? "from" : "to"} watchlist`,
     );
   });
+  if (state.watchlistOnly) applyFiltersAndSort();
 }
 
 function setTeamStatus(message = "", isError = false) {
@@ -739,12 +797,13 @@ async function connectFPLTeam(teamIdInput, { isRefresh = false, syncAccount = !i
       { syncAccount },
     );
   } catch (error) {
+    if (requestToken !== state.teamRequestToken) return;
     setTeamStatus(
       error?.message || "FPL team data is temporarily unavailable. Try again shortly.",
       true,
     );
   } finally {
-    if (activeButton) activeButton.disabled = false;
+    if (requestToken === state.teamRequestToken && activeButton) activeButton.disabled = false;
   }
 }
 
@@ -1112,7 +1171,7 @@ function closeCompareModal() {
 // ─── PLAYER DETAIL MODAL — Feature 6 ──────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function openPlayerModal(p) {
+function openPlayerModal(p, { preserveMetric = false } = {}) {
   const pfx = pfxFor();
   const body = document.getElementById("pd-body");
   const display = safePublicPlayer(p);
@@ -1156,7 +1215,7 @@ function openPlayerModal(p) {
 
   // Attach the selected history to state for detail-chart consumers.
   state.currentPDMatchHist = matchHist;
-  state.currentPDChartMetric = "pts"; // Default
+  if (!preserveMetric) state.currentPDChartMetric = "pts"; // Default
 
   const formBarsHtml = () => {
     if (!matchHist.length)
@@ -1320,13 +1379,13 @@ function openPlayerModal(p) {
   document.querySelectorAll("[data-history-limit]").forEach((button) => {
     button.addEventListener("click", () => {
       state.currentPDMatchLimit = Number(button.dataset.historyLimit);
-      openPlayerModal(p);
+      openPlayerModal(p, { preserveMetric: true });
     });
   });
   document.querySelectorAll("[data-history-venue]").forEach((button) => {
     button.addEventListener("click", () => {
       state.currentPDVenue = button.dataset.historyVenue;
-      openPlayerModal(p);
+      openPlayerModal(p, { preserveMetric: true });
     });
   });
 
@@ -1743,7 +1802,7 @@ function renderTable(pfxArg) {
         <div class="player-info">
           <div class="player-name-row">
             <span class="pos-badge pos-${display.positionClass}">${display.position}</span>
-            <span class="player-name-text">${display.name}</span>
+            <button type="button" class="player-name-text player-detail-btn">${display.name}</button>
             ${inSquad ? '<span class="squad-badge">Squad</span>' : ""}
             <button type="button" class="star-btn ${watched ? "active" : ""}" data-watch="${p.element_id}" title="Watchlist" aria-label="${watched ? "Remove" : "Add"} ${display.name} ${watched ? "from" : "to"} watchlist" aria-pressed="${watched}">&#9733;</button>
             <button type="button" class="${cmpClass}" data-cmp="${p.element_id}" title="Compare" aria-label="${cmpIdx !== -1 ? `Remove ${display.name} from comparison` : cmpFull ? `Comparison is full; ${display.name} is not selected` : `Add ${display.name} to comparison`}" aria-pressed="${cmpIdx !== -1}" ${cmpFull ? "disabled" : ""}>${cmpTxt}</button>

@@ -11,7 +11,15 @@
     }
   }
 
-  function createTeamDataLoader({ fetchImpl, profileUtils } = {}) {
+  function withTimeout(promise, timeoutMs, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
+
+  function createTeamDataLoader({ fetchImpl, profileUtils, timeoutMs = 8000 } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("A fetch implementation is required");
     if (!profileUtils?.normalizeTeamId || !profileUtils?.normalizeTeamPicks) {
       throw new Error("Team profile utilities are required");
@@ -25,9 +33,13 @@
 
       let response;
       try {
-        response = await fetchImpl(`/api/fpl-team?teamId=${encodeURIComponent(teamId)}`, {
-          headers: { Accept: "application/json" },
-        });
+        response = await withTimeout(
+          fetchImpl(`/api/fpl-team?teamId=${encodeURIComponent(teamId)}`, {
+            headers: { Accept: "application/json" },
+          }),
+          timeoutMs,
+          "Team request timed out",
+        );
       } catch (_) {
         throw new TeamDataError(
           "team-data-unavailable",
@@ -44,7 +56,7 @@
 
       let payload;
       try {
-        payload = await response.json();
+        payload = await withTimeout(response.json(), timeoutMs, "Team response timed out");
       } catch (_) {
         throw new TeamDataError(
           "team-data-unavailable",
