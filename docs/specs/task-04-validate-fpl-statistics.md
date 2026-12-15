@@ -67,7 +67,7 @@ Separate branch/draft PR; no merge/manual deployment/dispatch authorized. Mergin
 | Valid-output parity | Complete candidate objects identical to base for ordinary live and zero-minute-history scenarios (excluding volatile `fetched_at`) |
 | Formula preservation | AST of `calc_stats`, `build_match_history_record`, `build_player_identity`, `sort_match_history`, `validate_bootstrap_response`, `fetch_json`, `validate_completed_history`, `validate_fetch_completeness` unchanged; only `get_fpl_data` call sites and atomic writer changed |
 | Scope | `fpl_fetcher.py`, new statistic regression file, existing fixture completions and this specification. No player data, UI, workflow, dependency, credential or SQL change |
-| Release | Draft PR/CI pending; no merge, manual deployment, dispatch or production write authorized |
+| Release | Draft PR #91; GitHub CI [49517207257](https://github.com/omed7/PL-Players-Stats/actions/runs/49517207257) passed with Python 3.10; Vercel preview passed. No merge, manual deployment, dispatch or production write authorized |
 
 No UI/browser smoke is required for this Python-only validation. The guard validates required source statistics and finite output; it does not change football formulas or claim full upstream completeness/freshness. Fixture defaults, duplicate history IDs and publisher/browser/SQL validation remain separate repairs.
 
