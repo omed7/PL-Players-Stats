@@ -20,7 +20,16 @@ def valid_bootstrap(preseason=False, minutes=90):
              "finished": False, "deadline_time": "2026-08-22T10:00:00Z"},
         ],
         "elements": [{"id": 101, "web_name": "Synthetic", "team": 1,
-                      "element_type": 2, "minutes": minutes, "now_cost": 50}],
+                      "element_type": 2, "minutes": minutes, "now_cost": 50,
+                      "chance_of_playing_next_round": None,
+                      "selected_by_percent": "0.0", "cost_change_event": 0,
+                      "cost_change_start": 0, "transfers_in_event": 0,
+                      "transfers_out_event": 0, "goals_scored": 0, "assists": 0,
+                      "clean_sheets": 0, "total_points": 0, "points_per_game": "0.0",
+                      "form": "0.0", "expected_goals": "0.0", "expected_assists": "0.0",
+                      "expected_goal_involvements": "0.0", "influence": "0.0",
+                      "creativity": "0.0", "threat": "0.0", "ict_index": "0.0",
+                      "bps": 0, "bonus": 0, "saves": 0, "defensive_contribution": 0}],
         "extra_source_metadata": {"ignored": True},
     }
 
@@ -31,7 +40,10 @@ def valid_history():
                      "was_home": True, "kickoff_time": "2026-08-15T12:00:00Z",
                      "minutes": 90, "total_points": 5, "goals_scored": 0,
                      "assists": 0, "clean_sheets": 1, "expected_goals": "0.1",
-                     "expected_assists": "0.2", "expected_goal_involvements": "0.3"}],
+                     "expected_assists": "0.2", "expected_goal_involvements": "0.3",
+                     "influence": "0.0", "creativity": "0.0", "threat": "0.0",
+                     "ict_index": "0.0", "bps": 0, "bonus": 0, "saves": 0,
+                     "defensive_contribution": 0}],
         "fixtures": [],
     }
 
