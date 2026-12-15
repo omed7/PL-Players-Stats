@@ -91,6 +91,23 @@ def validate_history_statistics(history, player_name):
     return history
 
 
+def validate_history_fixture_ids(history, player_name):
+    """Require unique positive fixture IDs within one player's completed history."""
+    seen = set()
+    for index, match in enumerate(history):
+        fixture_id = match.get("fixture") if isinstance(match, dict) else None
+        if type(fixture_id) is not int or fixture_id <= 0:
+            raise RuntimeError(
+                f"Invalid FPL history fixture IDs for {player_name} row {index + 1}: valid fixture ID is required"
+            )
+        if fixture_id in seen:
+            raise RuntimeError(
+                f"Invalid FPL history fixture IDs for {player_name}: duplicate fixture ID {fixture_id}"
+            )
+        seen.add(fixture_id)
+    return history
+
+
 def validate_finite_output(payload, path="snapshot"):
     """Reject nonfinite numbers anywhere in the completed candidate before writing."""
     if isinstance(payload, float) and not math.isfinite(payload):
@@ -486,6 +503,7 @@ def get_fpl_data():
                 allow_empty=not season_is_live,
             )
             validate_history_statistics(history, fpl_name)
+            validate_history_fixture_ids(history, fpl_name)
             if not history:
                 empty_history_count += 1
                 continue
