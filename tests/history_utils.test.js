@@ -62,6 +62,16 @@ describe("match-based history selection", () => {
     ]);
   });
 
+  test("orders mixed missing and present kickoff times consistently", () => {
+    const mixed = [
+      match(100, 1, true, "2026-08-15T14:00:00Z"),
+      match(10, 1, true, null),
+      match(1, 1, true, "2026-08-20T14:00:00Z"),
+    ];
+    expect(selectRecentMatches(mixed, { limit: 1 }).map((record) => record.fixture_id)).toEqual([1]);
+    expect(selectRecentMatches([...mixed].reverse(), { limit: 1 }).map((record) => record.fixture_id)).toEqual([1]);
+  });
+
   test("does not treat malformed data as a completed match", () => {
     const malformed = [{ gw: 7, was_home: true }, ...history];
     expect(selectRecentMatches(malformed, { limit: 6 })).toHaveLength(6);
