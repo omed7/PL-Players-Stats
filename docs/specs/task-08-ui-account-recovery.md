@@ -6,7 +6,7 @@
 
 **Date:** 2026-12-15
 
-**Related PR:** Branch `fix/ui-account-recovery`, targeting main after PR94.
+**Related PR:** Branch `fix/ui-account-interactions`, targeting main after PR94.
 
 ## 1. Outcome
 
