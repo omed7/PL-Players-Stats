@@ -63,7 +63,7 @@ Separate branch/draft PR; no merge/manual deployment/dispatch authorized. Mergin
 | Official source compatibility | Four saved official summaries: 92 upcoming fixtures accepted; valid fixture outputs equal to base |
 | Formula preservation | AST of all existing functions except `build_fixture_record` and `get_fpl_data` unchanged |
 | Scope | `fpl_fetcher.py`, new fixture regression file and specification. No player data, UI, workflow, dependency, credential or SQL change |
-| Release | Draft PR/CI pending; no merge, manual deployment, dispatch or production write authorized |
+| Release | Draft PR #92; GitHub CI [49520637714](https://github.com/omed7/PL-Players-Stats/actions/runs/49520637714) passed; Vercel preview passed. No merge, manual deployment, dispatch or production write authorized |
 
 No UI/browser smoke is required for this Python-only validation. Valid fixtures keep the same output; missing facts now fail instead of inventing home/difficulty 3. BGW rules, history duplicates and publisher/browser/SQL validation remain separate repairs.
 
