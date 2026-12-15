@@ -161,10 +161,11 @@
           <button data-pos="FWD">FWD</button>
         </div>
         <div class="minutes-bar">
-          <label id="minutes-label">Min Mins: 0</label>
+          <label id="minutes-label" for="minutes-slider">Min Mins: 0</label>
           <input
             type="range"
             id="minutes-slider"
+            aria-labelledby="minutes-label"
             min="0"
             max="450"
             value="0"
@@ -173,7 +174,7 @@
           <div class="toggle-wrap">
             <span>Raw</span>
             <label class="switch"
-              ><input type="checkbox" id="minutes-toggle" /><span
+              ><input type="checkbox" id="minutes-toggle" aria-label="Use percentage minutes" /><span
                 class="sw-track"
               ></span
             ></label>
@@ -194,7 +195,7 @@
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          <input type="text" id="search-input" placeholder="Search player…" />
+          <input type="text" id="search-input" aria-label="Search player" placeholder="Search player…" />
         </div>
         <div class="price-section">
           <div class="price-label-row">
@@ -213,6 +214,7 @@
               type="range"
               id="price-min-slider"
               class="dr-input"
+              aria-label="Minimum price"
               min="30"
               max="150"
               value="30"
@@ -222,6 +224,7 @@
               type="range"
               id="price-max-slider"
               class="dr-input"
+              aria-label="Maximum price"
               min="30"
               max="150"
               value="150"
@@ -482,7 +485,7 @@
   <script src="watchlist_view_utils.js"></script>
   <script src="player_detail_snapshot_utils.js"></script>
   <script src="public_data_config.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
     <script src="account_sync_utils.js"></script>
     <script src="account_auth.js"></script>
     <script src="account_sync.js"></script>

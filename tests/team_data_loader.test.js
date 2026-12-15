@@ -49,6 +49,15 @@ describe("public FPL Team ID browser loader", () => {
     });
   });
 
+  test("times out a stalled team request as unavailable", async () => {
+    const loader = createTeamDataLoader({
+      fetchImpl: jest.fn().mockReturnValue(new Promise(() => {})),
+      profileUtils,
+      timeoutMs: 10,
+    });
+    await expect(loader.load(123)).rejects.toMatchObject({ code: "team-data-unavailable" });
+  });
+
   test("maps non-success and malformed payloads to neutral unavailable errors", async () => {
     const unavailable = createTeamDataLoader({
       fetchImpl: jest.fn().mockResolvedValue(jsonResponse({ error: "upstream details" }, 502)),

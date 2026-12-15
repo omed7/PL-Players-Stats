@@ -60,6 +60,21 @@ describe("staged public player-data loader", () => {
     expect(request.mock.calls[1][0]).toBe("players.json");
   });
 
+  test("falls back to static data when the primary request stalls", async () => {
+    const request = jest
+      .fn()
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce(response(preseason));
+    const result = await loadPlayerDataset({
+      request,
+      config,
+      classifyDataset: classifyPlayerDataset,
+      timeoutMs: 10,
+    });
+    expect(result.source).toBe("static");
+    expect(result.fallbackReason).toContain("timed out");
+  });
+
   test("raises the Supabase reader error when static fallback is disabled", async () => {
     const request = jest.fn().mockResolvedValue(response([], 200));
 

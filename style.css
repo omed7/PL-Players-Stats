@@ -89,7 +89,7 @@
   --pos-mid: #00d9a3;
   --pos-fwd: #ff6b6b;
   --text-1: #dce8f5;
-  --text-2: #4e6685;
+  --text-2: #8fa3bf;
   --border: #192338;
   --blight: #1f2f47;
   --f-d: "Barlow Condensed", sans-serif;
@@ -222,9 +222,10 @@ body {
   color: var(--text-2);
   white-space: nowrap;
 }
-.account-btn {
+.hdr-btn.account-btn {
   width: auto;
   min-width: 36px;
+  white-space: nowrap;
   padding: 0 10px;
   font-family: var(--f-b);
   font-size: 0.72rem;
@@ -491,6 +492,10 @@ input:checked + .sw-track {
 input:checked + .sw-track::before {
   transform: translateX(15px);
   background: var(--teal);
+}
+.switch input:focus-visible + .sw-track {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 
 input[type="range"]:not(.dr-input) {
@@ -1043,6 +1048,19 @@ tbody tr:hover td.sticky-col {
 .pos-FWD {
   background: rgba(255, 107, 107, 0.17);
   color: var(--pos-fwd);
+}
+.player-detail-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.player-detail-btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 .player-name-text {
   font-family: var(--f-d);
@@ -2494,6 +2512,7 @@ tbody tr:hover td.sticky-col {
 
 @media (max-width: 640px) {
   .fpl-team-section {
+    flex: 1 1 100%;
     width: 100%;
     min-width: 0;
   }

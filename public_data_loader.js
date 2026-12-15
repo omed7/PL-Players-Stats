@@ -3,6 +3,14 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.FPLPublicDataLoader = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  function withTimeout(promise, timeoutMs, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
+
   function classifyPayload(payload, classifyDataset) {
     const classified = classifyDataset(payload);
     if (!classified?.compatible) {
@@ -11,23 +19,27 @@
     return classified;
   }
 
-  async function fetchSupabaseSnapshot(config, request, classifyDataset) {
+  async function fetchSupabaseSnapshot(config, request, classifyDataset, timeoutMs) {
     if (!config?.supabaseUrl || !config?.supabasePublishableKey) {
       throw new Error("Supabase public reader is not configured");
     }
 
-    const response = await request(
-      `${config.supabaseUrl.replace(/\/$/, "")}/rest/v1/current_fpl_snapshot?select=payload&limit=1`,
-      {
-        headers: {
-          apikey: config.supabasePublishableKey,
-          Authorization: `Bearer ${config.supabasePublishableKey}`,
+    const response = await withTimeout(
+      request(
+        `${config.supabaseUrl.replace(/\/$/, "")}/rest/v1/current_fpl_snapshot?select=payload&limit=1`,
+        {
+          headers: {
+            apikey: config.supabasePublishableKey,
+            Authorization: `Bearer ${config.supabasePublishableKey}`,
+          },
         },
-      },
+      ),
+      timeoutMs,
+      "Supabase request timed out",
     );
     if (!response.ok) throw new Error(`Supabase HTTP ${response.status}`);
 
-    const rows = await response.json();
+    const rows = await withTimeout(response.json(), timeoutMs, "Supabase response timed out");
     if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.payload) {
       throw new Error("Supabase has no current published snapshot");
     }
@@ -39,12 +51,19 @@
     };
   }
 
-  async function fetchStaticSnapshot(request, classifyDataset) {
-    const response = await request("players.json", { cache: "no-store" });
+  async function fetchStaticSnapshot(request, classifyDataset, timeoutMs) {
+    const response = await withTimeout(
+      request("players.json", { cache: "no-store" }),
+      timeoutMs,
+      "Static snapshot request timed out",
+    );
     if (!response.ok) throw new Error(`Static snapshot HTTP ${response.status}`);
 
     return {
-      ...classifyPayload(await response.json(), classifyDataset),
+      ...classifyPayload(
+        await withTimeout(response.json(), timeoutMs, "Static snapshot response timed out"),
+        classifyDataset,
+      ),
       source: "static",
     };
   }
@@ -53,6 +72,7 @@
     const request = options.request || fetch;
     const classifyDataset = options.classifyDataset;
     const config = options.config || {};
+    const timeoutMs = options.timeoutMs || 8000;
 
     if (typeof classifyDataset !== "function") {
       throw new Error("Player dataset classifier is required");
@@ -60,11 +80,11 @@
 
     if (config.sourceMode !== "static-only") {
       try {
-        return await fetchSupabaseSnapshot(config, request, classifyDataset);
+        return await fetchSupabaseSnapshot(config, request, classifyDataset, timeoutMs);
       } catch (error) {
         if (!config.allowStaticFallback) throw error;
         try {
-          const fallback = await fetchStaticSnapshot(request, classifyDataset);
+          const fallback = await fetchStaticSnapshot(request, classifyDataset, timeoutMs);
           return { ...fallback, fallbackReason: error.message };
         } catch (fallbackError) {
           throw new Error(
@@ -74,7 +94,7 @@
       }
     }
 
-    return { ...(await fetchStaticSnapshot(request, classifyDataset)), fallbackReason: null };
+    return { ...(await fetchStaticSnapshot(request, classifyDataset, timeoutMs)), fallbackReason: null };
   }
 
   return { loadPlayerDataset };
