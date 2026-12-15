@@ -12,11 +12,43 @@ VALID_SNAPSHOT = {
     "deadline": "2026-08-21T17:30:00Z",
     "players": [],
 }
+VALID_PLAYER = {
+    "element_id": 101,
+    "name": "Synthetic",
+    "team": "TST",
+    "position": "DEF",
+    "price": 5.0,
+    "match_history": [],
+    "fixtures": [],
+    "last_5_minutes": 90,
+    "last_10_minutes": 90,
+    "season_minutes": 90,
+}
 
 
 class SnapshotValidationTests(unittest.TestCase):
     def test_accepts_a_schema_v2_preseason_snapshot(self):
         self.assertIs(validate_snapshot(VALID_SNAPSHOT), VALID_SNAPSHOT)
+
+    def test_rejects_null_or_incomplete_player_records(self):
+        for players in ([None], [{}], [{**VALID_PLAYER, "element_id": 0}]):
+            with self.subTest(players=players):
+                with self.assertRaises(RuntimeError):
+                    validate_snapshot({**VALID_SNAPSHOT, "players": players})
+
+    def test_accepts_a_complete_player_record(self):
+        snapshot = {**VALID_SNAPSHOT, "players": [VALID_PLAYER]}
+        self.assertIs(validate_snapshot(snapshot), snapshot)
+
+    def test_rejects_nonfinite_player_numbers(self):
+        snapshot = {**VALID_SNAPSHOT, "players": [{**VALID_PLAYER, "price": float("nan")}]}
+        with self.assertRaisesRegex(RuntimeError, "nonfinite|invalid price"):
+            validate_snapshot(snapshot)
+
+    def test_rejects_date_only_fetch_timestamp(self):
+        snapshot = {**VALID_SNAPSHOT, "fetched_at": "2026-08-19"}
+        with self.assertRaisesRegex(RuntimeError, "invalid fetched_at"):
+            validate_snapshot(snapshot)
 
     def test_rejects_unsupported_schema_before_publication(self):
         snapshot = {**VALID_SNAPSHOT, "schema_version": 1}

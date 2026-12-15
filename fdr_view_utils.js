@@ -45,7 +45,7 @@
         name: teamData.name,
         logo: teamData.logo,
         fixturesByGameweek,
-        averageDifficulty: fixtureCount > 0 ? totalDifficulty / fixtureCount : 0,
+        averageDifficulty: fixtureCount > 0 ? totalDifficulty / fixtureCount : null,
       };
     });
 
@@ -57,10 +57,17 @@
     const sortedTeams = selectedRows
       .map((team, sourceIndex) => ({ team, sourceIndex }))
       .sort((left, right) => {
-        const comparison =
-          sortMode === "avg"
-            ? left.team.averageDifficulty - right.team.averageDifficulty
-            : left.team.name.localeCompare(right.team.name);
+        let comparison;
+        if (sortMode === "avg") {
+          const leftAverage = left.team.averageDifficulty;
+          const rightAverage = right.team.averageDifficulty;
+          if (leftAverage === null && rightAverage === null) comparison = 0;
+          else if (leftAverage === null) comparison = 1;
+          else if (rightAverage === null) comparison = -1;
+          else comparison = leftAverage - rightAverage;
+        } else {
+          comparison = left.team.name.localeCompare(right.team.name);
+        }
         return comparison || left.sourceIndex - right.sourceIndex;
       })
       .map(({ team }) => team);

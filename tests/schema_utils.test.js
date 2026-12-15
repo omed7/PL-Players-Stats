@@ -32,6 +32,18 @@ describe("players.json schema compatibility", () => {
   });
 
   test.each([
+    [[null], "null player"],
+    [[{}], "missing player id"],
+    [[{ element_id: 0 }], "nonpositive player id"],
+    [[{ element_id: 1, price: Number.NaN }], "nonfinite player number"],
+  ])("rejects malformed schema-v2 player records: %s", (players) => {
+    expect(classifyPlayerDataset({ schema_version: 2, players })).toEqual({
+      compatible: false,
+      schemaVersion: null,
+    });
+  });
+
+  test.each([
     [{ players: [] }, "missing schema version"],
     [{ schema_version: null, players: [] }, "null schema version"],
     [{ schema_version: "2", players: [] }, "string schema version"],

@@ -15,9 +15,11 @@
   function compareMatches(a, b) {
     const aTime = Date.parse(a.kickoff_time || "");
     const bTime = Date.parse(b.kickoff_time || "");
-    const bothTimesValid = Number.isFinite(aTime) && Number.isFinite(bTime);
+    const aValid = Number.isFinite(aTime);
+    const bValid = Number.isFinite(bTime);
 
-    if (bothTimesValid && aTime !== bTime) return aTime - bTime;
+    if (aValid && bValid && aTime !== bTime) return aTime - bTime;
+    if (aValid !== bValid) return aValid ? 1 : -1;
     return a.fixture_id - b.fixture_id;
   }
 

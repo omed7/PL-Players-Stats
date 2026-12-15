@@ -128,11 +128,12 @@ describe("FDR view-model utilities", () => {
       sortMode: "avg",
     });
     expect(averageResult.teams.map((team) => team.name)).toEqual([
-      "BOU",
       "CHE",
       "AVL",
       "ARS",
+      "BOU",
     ]);
+    expect(averageResult.teams.find((team) => team.name === "BOU").averageDifficulty).toBeNull();
 
     const alphabeticalResult = buildFdrViewModel({
       players,
