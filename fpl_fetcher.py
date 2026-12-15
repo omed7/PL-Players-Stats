@@ -284,20 +284,45 @@ def build_player_identity(player, team_info):
     }
 
 
+def validate_fixture_collection(fixtures, player_name):
+    """Require a fixture list of objects; an empty list remains valid."""
+    if not isinstance(fixtures, list):
+        raise RuntimeError(f"FPL player fixtures for {player_name} must be a list")
+    for index, fixture in enumerate(fixtures):
+        if not isinstance(fixture, dict):
+            raise RuntimeError(
+                f"FPL player fixtures for {player_name} row {index + 1} must be an object"
+            )
+    return fixtures
+
+
 def build_fixture_record(fixture, teams):
     """Build one UI fixture record from a source fixture with explicit opponent ID."""
-    is_home = fixture.get("is_home", True)
-    opponent_id = fixture.get("team_a") if is_home else fixture.get("team_h")
-    if not isinstance(opponent_id, int) or opponent_id <= 0:
-        raise ValueError("Fixture is missing a valid opponent team ID")
+    fixture_id = fixture.get("id")
+    event = fixture.get("event")
+    is_home = fixture.get("is_home")
+    difficulty = fixture.get("difficulty")
+    team_h = fixture.get("team_h")
+    team_a = fixture.get("team_a")
+    if type(fixture_id) is not int or fixture_id <= 0:
+        raise ValueError("Fixture is missing a valid fixture ID")
+    if type(event) is not int or event <= 0:
+        raise ValueError("Fixture is missing a valid gameweek")
+    if type(is_home) is not bool:
+        raise ValueError("Fixture is missing a valid venue flag")
+    if type(difficulty) is not int or not 1 <= difficulty <= 5:
+        raise ValueError("Fixture is missing a valid difficulty")
+    if type(team_h) is not int or type(team_a) is not int or team_h <= 0 or team_a <= 0 or team_h == team_a:
+        raise ValueError("Fixture is missing valid team IDs")
+    opponent_id = team_a if is_home else team_h
     opponent = teams.get(opponent_id, {"short_name": "?", "logo": ""})
     return {
-        "fixture_id": fixture.get("id"),
-        "gw": fixture.get("event"),
+        "fixture_id": fixture_id,
+        "gw": event,
         "opponent_id": opponent_id,
         "opponent": opponent["short_name"],
         "opponent_logo": opponent["logo"],
-        "difficulty": fixture.get("difficulty", 3),
+        "difficulty": difficulty,
         "is_home": is_home,
     }
 
@@ -482,7 +507,9 @@ def get_fpl_data():
             # render player detail while new consumers use the complete match history.
             gw_history = match_history[-10:]
 
-            fixtures_raw = history_resp.get("fixtures", [])
+            fixtures_raw = validate_fixture_collection(
+                history_resp.get("fixtures"), fpl_name
+            )
             upcoming = sorted(
                 [
                     f
