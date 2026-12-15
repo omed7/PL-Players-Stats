@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import time
 from datetime import datetime, timezone
@@ -7,6 +8,100 @@ from pathlib import Path
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+
+BOOTSTRAP_INTEGER_STATISTICS = (
+    "now_cost", "cost_change_event", "cost_change_start",
+    "transfers_in_event", "transfers_out_event", "goals_scored", "assists",
+    "clean_sheets", "total_points", "bps", "bonus", "saves",
+    "defensive_contribution",
+)
+BOOTSTRAP_NUMERIC_STATISTICS = (
+    "selected_by_percent", "points_per_game", "form", "expected_goals",
+    "expected_assists", "expected_goal_involvements", "influence",
+    "creativity", "threat", "ict_index",
+)
+HISTORY_INTEGER_STATISTICS = (
+    "minutes", "total_points", "goals_scored", "assists", "clean_sheets",
+    "bps", "bonus", "saves", "defensive_contribution",
+)
+HISTORY_NUMERIC_STATISTICS = (
+    "expected_goals", "expected_assists", "expected_goal_involvements",
+    "influence", "creativity", "threat", "ict_index",
+)
+
+
+def _require_finite_statistic(record, field, context, *, integer=False):
+    """Reject absent/null/nonnumeric/nonfinite statistics without coercing them."""
+    if field not in record or record[field] is None:
+        raise RuntimeError(f"{context}: {field} is required")
+    value = record[field]
+    if isinstance(value, bool):
+        raise RuntimeError(f"{context}: {field} must be numeric")
+    if integer:
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float) and math.isfinite(value) and value.is_integer():
+            return value
+        if isinstance(value, str):
+            try:
+                int(value)
+            except ValueError:
+                raise RuntimeError(f"{context}: {field} must be an integer") from None
+            return value
+        raise RuntimeError(f"{context}: {field} must be an integer")
+    if not isinstance(value, (int, float, str)):
+        raise RuntimeError(f"{context}: {field} must be numeric")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise RuntimeError(f"{context}: {field} must be numeric") from None
+    if not math.isfinite(number):
+        raise RuntimeError(f"{context}: {field} must be finite")
+    return value
+
+
+def validate_bootstrap_statistics(payload):
+    """Validate every consumed statistic for eligible players before any history fetch."""
+    for player in payload["elements"]:
+        if player["minutes"] <= 0:
+            continue
+        context = f"Invalid FPL bootstrap statistics for player {player.get('web_name', player.get('id'))}"
+        for field in BOOTSTRAP_INTEGER_STATISTICS:
+            _require_finite_statistic(player, field, context, integer=True)
+        for field in BOOTSTRAP_NUMERIC_STATISTICS:
+            _require_finite_statistic(player, field, context)
+        if "chance_of_playing_next_round" in player and player["chance_of_playing_next_round"] is not None:
+            _require_finite_statistic(player, "chance_of_playing_next_round", context)
+    return payload
+
+
+def validate_history_statistics(history, player_name):
+    """Validate every consumed statistic in completed history before aggregation."""
+    for index, match in enumerate(history):
+        if not isinstance(match, dict):
+            raise RuntimeError(
+                f"Invalid FPL history statistics for {player_name} row {index + 1}: row must be an object"
+            )
+        context = f"Invalid FPL history statistics for {player_name} row {index + 1}"
+        for field in HISTORY_INTEGER_STATISTICS:
+            _require_finite_statistic(match, field, context, integer=True)
+        for field in HISTORY_NUMERIC_STATISTICS:
+            _require_finite_statistic(match, field, context)
+    return history
+
+
+def validate_finite_output(payload, path="snapshot"):
+    """Reject nonfinite numbers anywhere in the completed candidate before writing."""
+    if isinstance(payload, float) and not math.isfinite(payload):
+        raise RuntimeError(f"Nonfinite number in {path}")
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            validate_finite_output(value, f"{path}.{key}")
+    elif isinstance(payload, list):
+        for index, value in enumerate(payload):
+            validate_finite_output(value, f"{path}[{index}]")
+    return payload
 
 
 # Moved outside player loop — was re-compiled ~500× per run previously
@@ -127,7 +222,7 @@ def write_json_atomically(payload, output_path):
     temp_path = output_path.with_suffix(output_path.suffix + ".tmp")
     try:
         with open(temp_path, "w", encoding="utf-8") as output_file:
-            json.dump(payload, output_file, indent=2)
+            json.dump(payload, output_file, indent=2, allow_nan=False)
             output_file.flush()
             os.fsync(output_file.fileno())
         os.replace(temp_path, output_path)
@@ -273,6 +368,7 @@ def get_fpl_data():
         "FPL bootstrap data",
     )
     validate_bootstrap_response(response)
+    validate_bootstrap_statistics(response)
 
     teams = {
         team["id"]: {
@@ -364,6 +460,7 @@ def get_fpl_data():
                 fpl_name,
                 allow_empty=not season_is_live,
             )
+            validate_history_statistics(history, fpl_name)
             if not history:
                 empty_history_count += 1
                 continue
@@ -479,6 +576,7 @@ def get_fpl_data():
         "deadline": deadline,
         "players": players_data,
     }
+    validate_finite_output(output)
     write_json_atomically(output, "players.json")
     print(
         f"Done. {len(players_data)} players saved. GW={current_gw}, fetched_at={fetched_at}"
