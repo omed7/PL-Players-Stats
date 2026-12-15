@@ -62,7 +62,7 @@ Separate branch/draft PR; no merge/manual deployment/dispatch authorized. Mergin
 | Official source compatibility | Four saved official summaries: 60 history rows accepted; current snapshot has zero players with duplicate history IDs |
 | Formula preservation | AST of all existing functions except `get_fpl_data` unchanged |
 | Scope | `fpl_fetcher.py`, new duplicate-history regression file and specification. No player data, UI, workflow, dependency, credential or SQL change |
-| Release | Draft PR/CI pending; no merge, manual deployment, dispatch or production write authorized |
+| Release | Draft PR #93; GitHub CI [49576964587](https://github.com/omed7/PL-Players-Stats/actions/runs/49576964587) passed; Vercel preview passed. No merge, manual deployment, dispatch or production write authorized |
 
 No UI/browser smoke is required for this Python-only validation. Duplicate fixture IDs now fail before aggregation; legitimate DGWs with different fixture IDs remain valid. Publisher/browser/SQL validation and UI/cache/account repairs remain separate.
 
